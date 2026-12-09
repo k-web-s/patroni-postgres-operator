@@ -77,9 +77,9 @@ type Context interface {
 }
 
 func New(ctx gocontext.Context, cl client.Client, clientset *kubernetes.Clientset, pp *v1alpha1.PatroniPostgres) (Context, error) {
-	im := image.GetImage(pp.Status.Version)
+	im := image.GetImage(pp.Status.Version, pp.Spec.OS)
 	if im == nil {
-		return nil, fmt.Errorf("wctx: unsupported version: %d", pp.Spec.Version)
+		return nil, fmt.Errorf("wctx: unsupported version: %d for os: %s", pp.Status.Version, pp.Spec.OS)
 	}
 
 	return &context{

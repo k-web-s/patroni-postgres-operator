@@ -25,16 +25,35 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package image
 
+import "github.com/k-web-s/patroni-postgres-operator/api/v1alpha1"
+
+type registryKey struct {
+	version int
+	os      v1alpha1.DebianOS
+}
+
 var (
-	registry = map[int]Image{}
-	images   = []*image{
+	registry = map[registryKey]Image{}
+	// Later entries take precedence for the same version/os pair.
+	images = []*image{
 		{
-			image:    "ghcr.io/rkojedzinszky/postgres-patroni:20251017",
+			// Last tag supporting PostgreSQL 13. This build predates
+			// codename-suffixed tags, hence the unqualified tag.
+			tag:      "20251017",
+			os:       v1alpha1.DebianOSBookworm,
 			versions: []int{13, 15},
 		},
 		{
-			image:    "ghcr.io/rkojedzinszky/postgres-patroni:20260707",
-			versions: []int{15, 17},
+			tag:        "20261209",
+			os:         v1alpha1.DebianOSBookworm,
+			osSuffixed: true,
+			versions:   []int{15, 17},
+		},
+		{
+			tag:        "20261209",
+			os:         v1alpha1.DebianOSTrixie,
+			osSuffixed: true,
+			versions:   []int{15, 17},
 		},
 	}
 )
@@ -42,11 +61,17 @@ var (
 func init() {
 	for _, img := range images {
 		for _, v := range img.versions {
-			registry[v] = img
+			registry[registryKey{version: v, os: img.os}] = img
 		}
 	}
 }
 
-func GetImage(version int) Image {
-	return registry[version]
+// GetImage returns the image for the given PostgreSQL version and Debian OS.
+// An empty OS defaults to bookworm for compatibility with existing instances.
+func GetImage(version int, os v1alpha1.DebianOS) Image {
+	if os == "" {
+		os = v1alpha1.DebianOSBookworm
+	}
+
+	return registry[registryKey{version: version, os: os}]
 }

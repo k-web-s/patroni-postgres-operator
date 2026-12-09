@@ -32,6 +32,17 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
+// DebianOS identifies the Debian release used as the base of the PostgreSQL image.
+type DebianOS string
+
+const (
+	// DebianOSBookworm selects the Debian Bookworm based image.
+	DebianOSBookworm DebianOS = "bookworm"
+
+	// DebianOSTrixie selects the Debian Trixie based image.
+	DebianOSTrixie DebianOS = "trixie"
+)
+
 // NodeTags holds a subset of Patroni tags
 // https://patroni.readthedocs.io/en/latest/yaml_configuration.html#tags
 type NodeTags struct {
@@ -68,12 +79,22 @@ type VolumeStatus struct {
 }
 
 // PatroniPostgresSpec defines the desired state of PatroniPostgres
+// +kubebuilder:validation:XValidation:rule="self.version != 13 || self.os != 'trixie'",message="PostgreSQL 13 is only available for Debian bookworm"
 type PatroniPostgresSpec struct {
 	// Ignore marks this instance to be ignored by the operator
 	Ignore bool `json:"ignore,omitempty"`
 
 	// +kubebuilder:validation:Enum:=13;15;17
 	Version int `json:"version"`
+
+	// OS selects the Debian release of the PostgreSQL image.
+	// PostgreSQL 13 is only available for bookworm.
+	// New Debian releases and PostgreSQL versions have to be added to the
+	// operator's image registry and the validation rule above.
+	// +kubebuilder:validation:Enum:=bookworm;trixie
+	// +kubebuilder:default:=bookworm
+	// +optional
+	OS DebianOS `json:"os,omitempty"`
 
 	// Nodes holds nodes's desired configuration.
 	// Thus it implicitly defines the number of PostgreSQL nodes (replicas).

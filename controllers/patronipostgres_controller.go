@@ -95,8 +95,8 @@ func (r *PatroniPostgresReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 
 	// initialization
 	if instance.Status.State == "" {
-		if image.GetImage(instance.Spec.Version) == nil {
-			return ctrl.Result{}, fmt.Errorf("unsupported version %d", instance.Spec.Version)
+		if image.GetImage(instance.Spec.Version, instance.Spec.OS) == nil {
+			return ctrl.Result{}, fmt.Errorf("unsupported version %d for os %s", instance.Spec.Version, instance.Spec.OS)
 		}
 
 		instance.Status.Version = instance.Spec.Version

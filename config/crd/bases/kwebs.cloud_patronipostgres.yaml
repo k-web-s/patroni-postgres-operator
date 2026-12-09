@@ -2797,6 +2797,17 @@ spec:
                   type: object
                 minItems: 1
                 type: array
+              os:
+                default: bookworm
+                description: |-
+                  OS selects the Debian release of the PostgreSQL image.
+                  PostgreSQL 13 is only available for bookworm.
+                  New Debian releases and PostgreSQL versions have to be added to the
+                  operator's image registry and the validation rule above.
+                enum:
+                - bookworm
+                - trixie
+                type: string
               podAntiAffinityTopologyKey:
                 description: |-
                   PodAntiAffinityTopologyKey defines topology key used for PodAntiAffinity
@@ -2928,6 +2939,9 @@ spec:
             - version
             - volumeSize
             type: object
+            x-kubernetes-validations:
+            - message: PostgreSQL 13 is only available for Debian bookworm
+              rule: self.version != 13 || self.os != 'trixie'
           status:
             description: PatroniPostgresStatus defines the observed state of PatroniPostgres
             properties:

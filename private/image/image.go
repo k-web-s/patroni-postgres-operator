@@ -25,18 +25,33 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package image
 
+import (
+	"fmt"
+
+	"github.com/k-web-s/patroni-postgres-operator/api/v1alpha1"
+)
+
+const repository = "ghcr.io/rkojedzinszky/postgres-patroni"
+
 type Image interface {
 	Image() string
 	UpgradeVersions(version int) []int
 }
 
 type image struct {
-	image    string
-	versions []int
+	tag        string
+	os         v1alpha1.DebianOS
+	osSuffixed bool
+	versions   []int
 }
 
 func (i image) Image() string {
-	return i.image
+	tag := i.tag
+	if i.osSuffixed {
+		tag = fmt.Sprintf("%s-%s", tag, i.os)
+	}
+
+	return fmt.Sprintf("%s:%s", repository, tag)
 }
 
 func (i image) UpgradeVersions(version int) []int {
