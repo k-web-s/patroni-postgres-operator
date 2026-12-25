@@ -26,6 +26,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 package networkpolicy
 
 import (
+	corev1 "k8s.io/api/core/v1"
 	networking "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -35,6 +36,14 @@ import (
 	"github.com/k-web-s/patroni-postgres-operator/api/v1alpha1"
 	"github.com/k-web-s/patroni-postgres-operator/private/context"
 	"github.com/k-web-s/patroni-postgres-operator/private/controllers/service"
+)
+
+var (
+	port          = intstr.FromInt(service.PostgresPort)
+	portDNS       = intstr.FromInt(53)
+	portAPIServer = intstr.FromInt(6443)
+	protocolTCP   = corev1.ProtocolTCP
+	protocolUDP   = corev1.ProtocolUDP
 )
 
 // +kubebuilder:rbac:groups=networking.k8s.io,resources=networkpolicies,verbs=get;create;update
@@ -64,21 +73,26 @@ func Reconcile(ctx context.Context, p *v1alpha1.PatroniPostgres) (err error) {
 		return
 	}
 
-	port := intstr.FromInt(service.PostgresPort)
+	commonPeer := []networking.NetworkPolicyPeer{
+		{
+			PodSelector: &v1.LabelSelector{
+				MatchLabels: ctx.CommonLabels(),
+			},
+		},
+	}
+
 	policy.Spec = networking.NetworkPolicySpec{
 		PodSelector: v1.LabelSelector{
 			MatchLabels: ctx.CommonLabels(),
 		},
+		PolicyTypes: []networking.PolicyType{
+			networking.PolicyTypeIngress,
+			networking.PolicyTypeEgress,
+		},
 		Ingress: []networking.NetworkPolicyIngressRule{
 			{
 				// Allow everything between cluster pods
-				From: []networking.NetworkPolicyPeer{
-					{
-						PodSelector: &v1.LabelSelector{
-							MatchLabels: ctx.CommonLabels(),
-						},
-					},
-				},
+				From: commonPeer,
 			},
 			{
 				// PostgreSQL service
@@ -86,6 +100,55 @@ func Reconcile(ctx context.Context, p *v1alpha1.PatroniPostgres) (err error) {
 				Ports: []networking.NetworkPolicyPort{
 					{
 						Port: &port,
+					},
+				},
+			},
+		},
+		Egress: []networking.NetworkPolicyEgressRule{
+			{
+				// Allow everything between cluster pods
+				To: commonPeer,
+			},
+			{
+				// Allow DNS resolution
+				To: []networking.NetworkPolicyPeer{
+					{
+						NamespaceSelector: &v1.LabelSelector{
+							MatchLabels: map[string]string{
+								"kubernetes.io/metadata.name": "kube-system",
+							},
+						},
+						PodSelector: &v1.LabelSelector{
+							MatchLabels: map[string]string{
+								"k8s-app": "kube-dns",
+							},
+						},
+					},
+				},
+				Ports: []networking.NetworkPolicyPort{
+					{
+						Port:     &portDNS,
+						Protocol: &protocolUDP,
+					},
+					{
+						Port:     &portDNS,
+						Protocol: &protocolTCP,
+					},
+				},
+			},
+			{
+				// Allow Kubernetes API server access after service DNAT
+				To: []networking.NetworkPolicyPeer{
+					{
+						IPBlock: &networking.IPBlock{
+							CIDR: "0.0.0.0/0",
+						},
+					},
+				},
+				Ports: []networking.NetworkPolicyPort{
+					{
+						Port:     &portAPIServer,
+						Protocol: &protocolTCP,
 					},
 				},
 			},
